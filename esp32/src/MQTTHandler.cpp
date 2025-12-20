@@ -1,4 +1,5 @@
 #include "MQTTHandler.h"
+#include "MQTTQueues.h"
 
 // External reference to embedded certificate bundle
 extern const uint8_t rootca_crt_bundle_start[] asm("_binary_src_certs_x509_crt_bundle_bin_start");
@@ -107,10 +108,7 @@ bool MQTTHandler::publish(const String& topic, const String& payload) {
         return false;
     }
 
-    Serial.print("Publishing to ");
-    Serial.print(topic);
-    Serial.print(": ");
-    Serial.println(payload);
+    Serial.printf("[%lu] Publishing to %s: %s\n", millis(), topic.c_str(), payload.c_str());
 
     uint16_t packetId = _client.publish(topic.c_str(), 1, false, payload.c_str());
     return packetId != 0;
@@ -168,6 +166,11 @@ void MQTTHandler::onConnect(bool sessionPresent) {
 
     // Publish device start notification
     publishStatus("deviceStart", "1");
+
+    // Publish current sound ID so UI stays in sync
+    if (strlen(currentSoundId) > 0) {
+        publishStatus("soundId", currentSoundId);
+    }
 }
 
 void MQTTHandler::onDisconnect(int8_t reason) {

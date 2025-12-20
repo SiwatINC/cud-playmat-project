@@ -1,4 +1,6 @@
 #include "MyDownloader.h"
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 
 // External reference to embedded certificate bundle
 extern const uint8_t rootca_crt_bundle_start[] asm("_binary_src_certs_x509_crt_bundle_bin_start");
@@ -37,10 +39,18 @@ bool MyDownloader::downloadAndSaveFile(String url, const char* filePath) {
     int bufferSize = 1024;
     uint8_t* buffer = new uint8_t[bufferSize];
     int bytesRead;
+    int totalBytes = 0;
     while ((bytesRead = response.readBytes(buffer, bufferSize)) > 0) {
       file.write(buffer, bytesRead);
+      totalBytes += bytesRead;
+
+      // Yield periodically to allow other tasks (like MQTT) to run
+      if (totalBytes % (8 * 1024) < bufferSize) {
+        vTaskDelay(1 / portTICK_PERIOD_MS);
+      }
     }
     delete[] buffer;
+    Serial.printf("Downloaded %d bytes\n", totalBytes);
     file.close();
     httpClient.end();
     Serial.println("File downloaded and saved successfully");
