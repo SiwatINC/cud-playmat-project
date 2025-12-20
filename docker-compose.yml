@@ -2,6 +2,7 @@ services:
   emqx:
     image: emqx/emqx:5.4
     container_name: playmat-emqx
+    restart: always
     ports:
       - "1883:1883"     # MQTT TCP
       - "8083:8083"     # MQTT WebSocket
@@ -20,6 +21,7 @@ services:
   server:
     build: ./server
     container_name: playmat-server
+    restart: always
     ports:
       - "3000:3001"     # External 3000, internal Next.js 3001
     environment:

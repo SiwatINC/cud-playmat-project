@@ -1,11 +1,15 @@
 import { MQTTConfig } from '@/types/mqtt';
 
-// MQTT Configuration from environment variables
+// MQTT Configuration - use runtime values for flexibility
 export const mqttConfig: MQTTConfig = {
-  host: process.env.NEXT_PUBLIC_MQTT_HOST || 'localhost',
-  port: parseInt(process.env.NEXT_PUBLIC_MQTT_PORT || '8083'),
+  // Use current page's host if env var is empty (works through nginx proxy)
+  host: process.env.NEXT_PUBLIC_MQTT_HOST || (typeof window !== 'undefined' ? window.location.hostname : 'localhost'),
+  // Use current page's port if env var is empty (works through nginx proxy)
+  port: process.env.NEXT_PUBLIC_MQTT_PORT
+    ? parseInt(process.env.NEXT_PUBLIC_MQTT_PORT)
+    : (typeof window !== 'undefined' ? (window.location.port ? parseInt(window.location.port) : (window.location.protocol === 'https:' ? 443 : 80)) : 8083),
   path: process.env.NEXT_PUBLIC_MQTT_PATH || '/mqtt',
-  useSSL: process.env.NEXT_PUBLIC_MQTT_USE_SSL === 'true',
+  useSSL: process.env.NEXT_PUBLIC_MQTT_USE_SSL === 'true' || (typeof window !== 'undefined' && window.location.protocol === 'https:'),
 };
 
 // API Configuration

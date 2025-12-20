@@ -1,0 +1,48 @@
+services:
+  emqx:
+    image: emqx/emqx:5.4
+    container_name: playmat-emqx
+    restart: always
+    ports:
+      - "1883:1883"     # MQTT TCP
+      - "8083:8083"     # MQTT WebSocket
+      - "8084:8084"     # MQTT WebSocket SSL
+      - "18083:18083"   # Dashboard
+    environment:
+      - EMQX_LISTENER__WS__DEFAULT__BIND=8083
+    volumes:
+      - emqx_data:/opt/emqx/data
+    healthcheck:
+      test: ["CMD", "emqx", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  server:
+    image: ghcr.io/siwatinc/playmat-server:latest
+    container_name: playmat-server
+    restart: always
+    ports:
+      - "3000:3001"     # External 3000, internal Next.js 3001
+    environment:
+      # Client-side (browser) - use relative URLs to work through nginx
+      - NEXT_PUBLIC_MQTT_HOST=
+      - NEXT_PUBLIC_MQTT_PORT=
+      - NEXT_PUBLIC_MQTT_PATH=/mqtt
+      - NEXT_PUBLIC_MQTT_USE_SSL=false
+
+      # Server-side (API routes)
+      - MQTT_HOST=emqx
+      - MQTT_PORT=1883
+      - TOPIC_CMD_PREFIX=playmat/cmd
+      - TOPIC_STATUS_PREFIX=playmat/status
+      - DEVICE_TIMEOUT=120
+      - SHADOW_FILE_PATH=/app/data/shadow.json
+    depends_on:
+      emqx:
+        condition: service_healthy
+    volumes:
+      - ./data:/app/data
+
+volumes:
+  emqx_data:
