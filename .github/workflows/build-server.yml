@@ -78,7 +78,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/siwats/playmat-server
+          images: ghcr.io/siwatinc/playmat-server
           tags: |
             type=ref,event=branch
             type=ref,event=pr
