@@ -16,6 +16,13 @@
 #define MQTT_PASSWORD ""
 
 // ============================================
+// Audio Base URL for MQTT Downloads
+// ============================================
+// Base URL prepended to relative audio paths from MQTT
+// Example: /audio/cheer_up/well_done.mp3 → https://playmat.satitchula.app/audio/cheer_up/well_done.mp3
+#define MQTT_AUDIO_BASE_URL "https://playmat.satitchula.app"
+
+// ============================================
 // Device Configuration
 // ============================================
 // DEVICE_NAME can be set via PlatformIO build flag (-DDEVICE_NAME="node_x")

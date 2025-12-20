@@ -25,6 +25,11 @@ export default function MusicSelector({
   const { updateDeviceMusic, getDeviceByDeviceId } = useDeviceStore();
   const { updateDeviceShadow } = useShadowStore();
 
+  // Get device status for loading indicator
+  const device = useDeviceStore((state) => state.devices[deviceId]);
+  const isDownloading = device?.status === 'DOWNLOADING';
+  const downloadFailed = device?.status === 'DOWNLOAD FAILED';
+
   // Get music tracks for the selected category
   const tracks = musicList[category as MusicCategory] || {};
   const trackNames = Object.keys(tracks);
@@ -69,17 +74,34 @@ export default function MusicSelector({
   );
 
   return (
-    <select
-      value={value}
-      onChange={(e) => handleChange(e.target.value)}
-      disabled={disabled}
-      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-    >
-      {trackNames.map((trackName) => (
-        <option key={trackName} value={trackName}>
-          {trackName}
-        </option>
-      ))}
-    </select>
+    <div className="relative w-full">
+      <select
+        value={value}
+        onChange={(e) => handleChange(e.target.value)}
+        disabled={disabled || isDownloading}
+        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        {trackNames.map((trackName) => (
+          <option key={trackName} value={trackName}>
+            {trackName}
+          </option>
+        ))}
+      </select>
+
+      {/* Loading indicator */}
+      {isDownloading && (
+        <div className="absolute right-10 top-1/2 -translate-y-1/2 flex items-center gap-2 pointer-events-none">
+          <div className="animate-spin h-4 w-4 border-2 border-blue-500 border-t-transparent rounded-full"></div>
+          <span className="text-sm text-blue-600 font-medium">Downloading...</span>
+        </div>
+      )}
+
+      {/* Error indicator */}
+      {downloadFailed && (
+        <div className="absolute right-10 top-1/2 -translate-y-1/2 pointer-events-none">
+          <span className="text-sm text-red-600 font-medium">Failed</span>
+        </div>
+      )}
+    </div>
   );
 }

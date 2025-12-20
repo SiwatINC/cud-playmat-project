@@ -7,10 +7,12 @@
 #include <freertos/task.h>
 #include <WiFiManager.h>
 #include <Preferences.h>
+#include <time.h>
 #include "config.h"
 #include "MQTTHandler.h"
 #include "MyDownloader.h"
-#include "SerialConfig.h"
+#include "SerialTask.h"
+#include "WifiCommandHandler.h"
 
 // Forward declarations
 void ButtonTask(void* parameter);
@@ -33,6 +35,7 @@ Audio audio;
 
 TaskHandle_t buttonTaskHandle;
 TaskHandle_t wifiTaskHandle;
+TaskHandle_t serialTaskHandle;
 Preferences preferences;
 
 // WiFiManager instance
@@ -48,11 +51,14 @@ void playSound(int slot_number = 0) {
         String slotName = "/slot";
         slotName += String(slot_number);
         slotName += ".mp3";
+
         soundStart = audio.connecttoFS(SPIFFS, slotName.c_str());
         if (soundStart) {
             mqttHandler.publishStatus("musicStart", "1");
             playtime = millis();
             digitalWrite(LED_PIN, 1);
+        } else {
+            Serial.printf("Failed to play %s\n", slotName.c_str());
         }
     }
 }
@@ -134,9 +140,16 @@ void mqttCallback(const String& topic, const String& message) {
         String slotName = "/slot";
         slotName += String(slot_number);
         slotName += ".mp3";
+
+        // Construct full URL if message is a relative path
+        String downloadUrl = message;
+        if (message.startsWith("/")) {
+            downloadUrl = String(MQTT_AUDIO_BASE_URL) + message;
+        }
+
         audio.pauseResume();
         sendFeedBack(0);
-        if (downloader.downloadAndSaveFile(message, slotName.c_str())) {
+        if (downloader.downloadAndSaveFile(downloadUrl, slotName.c_str())) {
             sendFeedBack(1);
         } else {
             sendFeedBack(2);
@@ -157,59 +170,153 @@ void setup() {
     Serial.println("Starting Playmat Device...");
     preferences.begin("config");
 
-    pinMode(CONFIG_PIN, INPUT_PULLUP);
-    wifiManager.setConnectTimeout(10);
+    Serial.println("Creating queues...");
+    Serial.flush();
 
-    if (digitalRead(CONFIG_PIN) == LOW) {
-        // Run config portal if button pressed
-        forceConfig = true;
-        if (!wifiManager.startConfigPortal(DEVICE_NAME)) {
-            Serial.println("Failed to connect and hit timeout");
-            delay(3000);
-            ESP.restart();
-            delay(5000);
-        }
-    } else {
-        wifiManager.setEnableConfigPortal(false);
+    // Create communication queues
+    serialCommandQueue = xQueueCreate(4, sizeof(SerialCommand));
+    serialResponseQueue = xQueueCreate(8, sizeof(SerialResponse));
+
+    if (serialCommandQueue == NULL || serialResponseQueue == NULL) {
+        Serial.println("Failed to create queues!");
+        Serial.flush();
+        ESP.restart();
     }
 
-    xTaskCreate(ButtonTask, "Button Task", 10000, NULL, 1, &buttonTaskHandle);
-    delay(300);
-    xTaskCreate(WifiTask, "Wifi Task", 10000, NULL, 2, &wifiTaskHandle);
+    Serial.println("Queues created successfully");
+    Serial.flush();
+
+    // Initialize WiFi command handler
+    Serial.println("Initializing WiFi handler...");
+    Serial.flush();
+    wifiCommandHandler.begin();
+    Serial.println("WiFi handler initialized");
+    Serial.flush();
+
+    // Create tasks BEFORE config portal check so SerialTask is always available
+    BaseType_t result;
+
+    result = xTaskCreate(ButtonTask, "Button Task", 10000, NULL, 1, &buttonTaskHandle);
+    Serial.println("ButtonTask created: " + String(result == pdPASS ? "OK" : "FAIL"));
+    Serial.flush();
+
+    delay(100);
+
+    result = xTaskCreate(SerialTask, "Serial Task", 4096, NULL, 1, &serialTaskHandle);
+    Serial.println("SerialTask created: " + String(result == pdPASS ? "OK" : "FAIL"));
+    Serial.flush();
+
+    delay(100);
+
+    result = xTaskCreate(WifiTask, "Wifi Task", 10000, NULL, 2, &wifiTaskHandle);
+    Serial.println("WifiTask created: " + String(result == pdPASS ? "OK" : "FAIL"));
+    Serial.flush();
+
+    Serial.println("All tasks created");
+    Serial.flush();
+
+    delay(500);
+
+    // CONFIG_PIN check disabled - use serial commands for WiFi config
+    // pinMode(CONFIG_PIN, INPUT_PULLUP);
+    // wifiManager.setConnectTimeout(10);
 }
 
 void WifiTask(void* parameter) {
-    if (!forceConfig) {
-        while (!wifiManager.autoConnect(DEVICE_NAME)) {
-            Serial.println("Failed to connect and hit timeout");
-            delay(2000);
-        }
-    }
+    Serial.println("WifiTask started");
+    bool mqttInitialized = false;
+    bool timeSync = false;
+    bool autoConnectAttempted = false;
 
-    Serial.println("Connected to WiFi");
-    Serial.println("IP: " + WiFi.localIP().toString());
-
-    // Initialize MQTT handler
+    // Set MQTT callback but don't initialize yet
     mqttHandler.setCallback(mqttCallback);
-    mqttHandler.begin();
-    mqttHandler.connect();
 
-    // Initialize serial config (always-on command handler)
-    wifiSerialConfig.begin();
+    // Try to auto-connect using saved WiFi credentials
+    WiFi.mode(WIFI_STA);
+    Serial.println("Attempting to connect to saved WiFi...");
+    WiFi.begin();  // Uses saved credentials from NVS
 
     while (1) {
-        mqttHandler.loop();
-        wifiSerialConfig.loop();  // Handle serial commands
+        // Print WiFi status once after initial connection attempt
+        if (!autoConnectAttempted && millis() > 10000) {
+            autoConnectAttempted = true;
+            if (WiFi.isConnected()) {
+                Serial.println("Connected to saved WiFi: " + WiFi.SSID());
+            } else {
+                Serial.println("No saved WiFi or connection failed. Use serial to configure.");
+            }
+        }
+
+
+        // Check for incoming serial commands (non-blocking)
+        SerialCommand cmd;
+        if (xQueueReceive(serialCommandQueue, &cmd, 0) == pdTRUE) {
+            wifiCommandHandler.handleCommand(cmd);
+        }
+
+        // Update WiFi state machine
+        wifiCommandHandler.loop();
+
+        // Sync time via NTP when WiFi connects (required for TLS certificate validation)
+        if (WiFi.isConnected() && !timeSync) {
+            Serial.println("Synchronizing time via NTP...");
+            configTime(0, 0, "pool.ntp.org", "time.nist.gov");
+
+            // Wait for time to be set
+            time_t now = 0;
+            struct tm timeinfo = {0};
+            int retry = 0;
+            while (timeinfo.tm_year < (2024 - 1900) && ++retry < 15) {
+                Serial.print(".");
+                delay(1000);
+                time(&now);
+                localtime_r(&now, &timeinfo);
+            }
+
+            if (timeinfo.tm_year >= (2024 - 1900)) {
+                Serial.println("\nTime synchronized!");
+                char strftime_buf[64];
+                strftime(strftime_buf, sizeof(strftime_buf), "%c", &timeinfo);
+                Serial.printf("Current time: %s\n", strftime_buf);
+                timeSync = true;
+            } else {
+                Serial.println("\nFailed to sync time");
+                timeSync = false;
+            }
+        }
+
+        // Initialize and connect MQTT once when WiFi connects AND time is synced
+        if (WiFi.isConnected() && timeSync && !mqttInitialized) {
+            Serial.println("WiFi connected, initializing MQTT...");
+            mqttHandler.begin();
+            mqttHandler.connect();
+            mqttInitialized = true;
+        }
+
+        // Reset flags if WiFi disconnects
+        if (!WiFi.isConnected()) {
+            if (mqttInitialized) mqttInitialized = false;
+            if (timeSync) timeSync = false;
+        }
+
+        // Run MQTT loop only when initialized
+        if (mqttInitialized) {
+            mqttHandler.loop();
+        }
+
         vTaskDelay(100 / portTICK_PERIOD_MS);
     }
 }
 
 void DebounceMode() {
     if (digitalRead(TRIGGER_PIN) == LOW && state == 1) {
-        pushC++;
-        playSound(soundSelect);
-        mqttHandler.publishStatus("gotPush", "1");
-        state = 0;
+        // Only process button press if audio is not running or notWaitMusic is enabled
+        if (notWaitMusic || audio.isRunning() == 0) {
+            pushC++;
+            playSound(soundSelect);
+            mqttHandler.publishStatus("gotPush", "1");
+            state = 0;
+        }
     } else if (digitalRead(TRIGGER_PIN) == HIGH) {
         if (state == 0) {
             mqttHandler.publishStatus("gotPush", "0");
@@ -221,11 +328,17 @@ void DebounceMode() {
 void AlertMode() {
     if (digitalRead(TRIGGER_PIN) == LOW) {
         if (state == 1) {
-            mqttHandler.publishStatus("gotPush", "1");
-            pushC++;
-            state = 0;
+            // Only process button press if audio is not running or notWaitMusic is enabled
+            if (notWaitMusic || audio.isRunning() == 0) {
+                mqttHandler.publishStatus("gotPush", "1");
+                pushC++;
+                state = 0;
+            }
         }
-        playSound(soundSelect);
+        // In alert mode, continuously try to play while button is held
+        if (notWaitMusic || audio.isRunning() == 0) {
+            playSound(soundSelect);
+        }
     } else if (digitalRead(TRIGGER_PIN) == HIGH) {
         if (state == 0) {
             mqttHandler.publishStatus("gotPush", "0");
@@ -259,8 +372,9 @@ void ButtonTask(void* parameter) {
 
         if (audio.isRunning() == 0) {
             if (soundStart) {
+                uint32_t playDuration = millis() - playtime;
+                mqttHandler.publishStatus("musicEnd", String(playDuration));
                 soundStart = 0;
-                mqttHandler.publishStatus("musicEnd", String(millis() - playtime));
             }
             digitalWrite(LED_PIN, 0);
         }
@@ -269,4 +383,5 @@ void ButtonTask(void* parameter) {
 
 void loop() {
     // Empty - using FreeRTOS tasks
+    delay(100);
 }
