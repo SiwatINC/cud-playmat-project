@@ -38,8 +38,7 @@ private:
     void onConnect(bool sessionPresent);
     void onDisconnect(int8_t reason);
     void onMessage(const char* topic, const char* payload,
-                   PsychicMqttMessageProperties properties,
-                   size_t len, size_t index, size_t total);
+                   int properties, size_t len, size_t index, size_t total);
 
     String buildStatusTopic(const String& eventType);
     String buildCommandSubscription();

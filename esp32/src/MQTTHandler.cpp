@@ -9,14 +9,21 @@ MQTTHandler::MQTTHandler()
       _lastReconnectAttempt(0) {}
 
 void MQTTHandler::begin() {
-    // Configure the MQTT client
-    _client.setServer(MQTT_HOST, MQTT_PORT);
-    _client.setClientId(String(_deviceName) + "_" + String(ESP.getEfuseMac(), HEX));
+    // Build client ID
+    char clientId[32];
+    snprintf(clientId, sizeof(clientId), "%s_%llX", _deviceName, ESP.getEfuseMac());
+    _client.setClientId(clientId);
 
+    // Build MQTT server URI based on config
 #if MQTT_USE_WSS
-    // Enable WebSocket mode with SSL
-    _client.setSecure(true);
-    _client.setInsecure(); // Skip certificate validation
+    char uri[128];
+    snprintf(uri, sizeof(uri), "wss://%s:%d%s", MQTT_HOST, MQTT_PORT, MQTT_WS_PATH);
+    _client.setServer(uri);
+    _client.attachArduinoCACertBundle(); // Use ESP32 built-in CA bundle
+#else
+    char uri[128];
+    snprintf(uri, sizeof(uri), "mqtt://%s:%d", MQTT_HOST, MQTT_PORT);
+    _client.setServer(uri);
 #endif
 
     // Set credentials if provided
@@ -24,37 +31,33 @@ void MQTTHandler::begin() {
         _client.setCredentials(MQTT_USERNAME, MQTT_PASSWORD);
     }
 
-    // Set callbacks using lambdas
+    // Set callbacks
     _client.onConnect([this](bool sessionPresent) {
         this->onConnect(sessionPresent);
     });
 
-    _client.onDisconnect([this](int8_t reason) {
-        this->onDisconnect(reason);
+    _client.onDisconnect([this](bool sessionPresent) {
+        this->onDisconnect(0);
     });
 
-    _client.onMessage([this](const char* topic, const char* payload,
-                             PsychicMqttMessageProperties properties,
-                             size_t len, size_t index, size_t total) {
-        this->onMessage(topic, payload, properties, len, index, total);
+    _client.onMessage([this](char* topic, char* payload, int retain, int qos, bool dup) {
+        this->onMessage(topic, payload, {}, 0, 0, 0);
     });
 
     Serial.println("MQTT Handler initialized");
-    Serial.print("Broker: ");
+#if MQTT_USE_WSS
+    Serial.print("Broker: wss://");
+#else
+    Serial.print("Broker: mqtt://");
+#endif
     Serial.print(MQTT_HOST);
     Serial.print(":");
     Serial.println(MQTT_PORT);
-#if MQTT_USE_WSS
-    Serial.println("Mode: WebSocket Secure (WSS)");
-#else
-    Serial.println("Mode: TCP");
-#endif
 }
 
 void MQTTHandler::loop() {
-    _client.loop();
-
-    // Auto-reconnect logic
+    // PsychicMqttClient is fully async, no loop() needed
+    // Just handle auto-reconnect if needed
     if (!_connected && (millis() - _lastReconnectAttempt > 5000)) {
         _lastReconnectAttempt = millis();
         Serial.println("Attempting MQTT reconnection...");
@@ -159,10 +162,9 @@ void MQTTHandler::onDisconnect(int8_t reason) {
 }
 
 void MQTTHandler::onMessage(const char* topic, const char* payload,
-                            PsychicMqttMessageProperties properties,
-                            size_t len, size_t index, size_t total) {
-    // Convert payload to String
-    String payloadStr = String(payload).substring(0, len);
+                            int properties, size_t len, size_t index, size_t total) {
+    // Payload is already null-terminated by PsychicMqttClient
+    String payloadStr = String(payload);
 
     Serial.print("Message received [");
     Serial.print(topic);
