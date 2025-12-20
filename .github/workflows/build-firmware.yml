@@ -1,0 +1,94 @@
+name: Build Firmware
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+    paths:
+      - 'esp32/**'
+      - '.github/workflows/build-firmware.yml'
+  pull_request:
+    branches:
+      - main
+      - develop
+    paths:
+      - 'esp32/**'
+      - '.github/workflows/build-firmware.yml'
+  workflow_dispatch:
+
+jobs:
+  build-firmware:
+    name: Build ESP32 Firmware
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        environment:
+          - node_r
+          - node_j
+          - node_d
+          - node_e
+          - node_i
+          - node_n
+      fail-fast: false
+
+    defaults:
+      run:
+        working-directory: ./esp32
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            esp32/.pio
+          key: ${{ runner.os }}-pio-${{ hashFiles('**/platformio.ini') }}
+          restore-keys: |
+            ${{ runner.os }}-pio-
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install PlatformIO
+        run: |
+          python -m pip install --upgrade pip
+          pip install platformio
+
+      - name: Build firmware for ${{ matrix.environment }}
+        run: pio run -e ${{ matrix.environment }}
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ matrix.environment }}
+          path: esp32/.pio/build/${{ matrix.environment }}/firmware.bin
+          retention-days: 30
+
+      - name: Show build info
+        run: |
+          echo "Environment: ${{ matrix.environment }}"
+          ls -lh .pio/build/${{ matrix.environment }}/
+          pio run -t size -e ${{ matrix.environment }}
+
+  build-all-summary:
+    name: Build Summary
+    runs-on: ubuntu-latest
+    needs: build-firmware
+    if: always()
+
+    steps:
+      - name: Check build status
+        run: |
+          echo "All firmware builds completed!"
+          if [ "${{ needs.build-firmware.result }}" == "success" ]; then
+            echo "✅ All environments built successfully"
+          else
+            echo "⚠️  Some builds may have failed"
+          fi
