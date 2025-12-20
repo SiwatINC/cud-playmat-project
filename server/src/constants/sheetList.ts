@@ -1,60 +1,82 @@
 import { BoardConfig } from '@/types/device';
 
+// Category icons for visual display
+export const categoryIcons: Record<string, string> = {
+  'Warning sound': '⚠️',
+  'Cheer up': '🎉',
+  'music note do-si': '🎵',
+  'Answer sound': '💬',
+  'Nature sound': '🌿',
+  'Greeting sound': '👋',
+  'Number sound': '🔢',
+  'Song': '🎶',
+  'Other sound': '🔊',
+  'Special day sound': '🎂',
+  'Relaxing song': '😌',
+};
+
 // Device configuration - deviceId maps to MQTT topic: playmat/cmd/{deviceId}/...
+// Colors: E, I, J = Orange | D = Blue | N = Yellow | R = Purple
 export const initialBoards: Record<string, Omit<BoardConfig, 'status'>> = {
-  "Board R": {
+  "R r": {
     deviceId: "node_r",
-    name: "Board R",
+    name: "R r",
     category: "Warning sound",
-    music: "Be careful",
+    music: "Be Careful",
     volume: 30,
     logoPath: "/res/letter/r.png",
     color: "#bb99ff",
+    colorGradient: "linear-gradient(135deg, #bb99ff 0%, #9966ff 100%)",
   },
-  "Board J": {
+  "J j": {
     deviceId: "node_j",
-    name: "Board J",
+    name: "J j",
     category: "Cheer up",
-    music: "well done",
+    music: "Well Done",
     volume: 30,
     logoPath: "/res/letter/j.png",
     color: "#FF9033",
+    colorGradient: "linear-gradient(135deg, #FF9033 0%, #ff6600 100%)",
   },
-  "Board D": {
+  "D d": {
     deviceId: "node_d",
-    name: "Board D",
+    name: "D d",
     category: "Warning sound",
-    music: "Be careful",
+    music: "Be Careful",
     volume: 60,
     logoPath: "/res/letter/d.png",
     color: "#66ccff",
+    colorGradient: "linear-gradient(135deg, #66ccff 0%, #3399ff 100%)",
   },
-  "Board E": {
+  "E e": {
     deviceId: "node_e",
-    name: "Board E",
+    name: "E e",
     category: "Warning sound",
-    music: "Be careful",
+    music: "Be Careful",
     volume: 30,
     logoPath: "/res/letter/e.png",
-    color: "#ff99cc",
+    color: "#FF9033",
+    colorGradient: "linear-gradient(135deg, #FF9033 0%, #ff6600 100%)",
   },
-  "Board I": {
+  "I i": {
     deviceId: "node_i",
-    name: "Board I",
+    name: "I i",
     category: "Warning sound",
-    music: "Be careful",
+    music: "Be Careful",
     volume: 30,
     logoPath: "/res/letter/i.png",
     color: "#FF9033",
+    colorGradient: "linear-gradient(135deg, #FF9033 0%, #ff6600 100%)",
   },
-  "Board N": {
+  "N n": {
     deviceId: "node_n",
-    name: "Board N",
+    name: "N n",
     category: "Warning sound",
-    music: "Be careful",
+    music: "Be Careful",
     volume: 30,
     logoPath: "/res/letter/n.png",
-    color: "#ffff33",
+    color: "#f59e0b",
+    colorGradient: "linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%)",
   },
 };
 

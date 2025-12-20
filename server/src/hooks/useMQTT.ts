@@ -11,6 +11,9 @@ import {
 } from '@/lib/mqtt';
 import { getMqttConfig } from '@/constants/config';
 import { DeviceStatus } from '@/types/device';
+import { useAudioStore } from '@/stores/audioStore';
+import { musicList } from '@/constants/musicList';
+import { MusicCategory } from '@/types/music';
 
 export const useMQTT = () => {
   const { client, connected, setClient, setConnected, setReconnecting } =
@@ -50,10 +53,28 @@ export const useMQTT = () => {
 
         case 'musicStart':
           updateDeviceStatus(deviceId, 'PLAYING');
+          // Trigger web audio playback
+          {
+            const device = useDeviceStore.getState().getDeviceByDeviceId(deviceId);
+            if (device) {
+              const tracks = musicList[device.category as MusicCategory];
+              const audioUrl = tracks?.[device.music];
+              if (audioUrl) {
+                useAudioStore.getState().playAudio(deviceId, audioUrl);
+              }
+            }
+          }
           break;
 
         case 'musicEnd':
           updateDeviceStatus(deviceId, 'ACTIVE');
+          // Stop web audio if this device was playing
+          {
+            const { currentlyPlaying, stopAudio } = useAudioStore.getState();
+            if (currentlyPlaying === deviceId) {
+              stopAudio();
+            }
+          }
           break;
 
         case 'deviceStart':
@@ -64,6 +85,14 @@ export const useMQTT = () => {
         case 'gotPush':
           // Button press event (payload: 1 = pressed, 0 = released)
           console.log(`Button ${payload === '1' ? 'pressed' : 'released'} on ${deviceId}`);
+          // Trigger step-press animation
+          if (payload === '1') {
+            useDeviceStore.getState().setStepPressed(deviceId);
+            // Clear after animation duration (400ms)
+            setTimeout(() => {
+              useDeviceStore.getState().setStepPressed(null);
+            }, 400);
+          }
           break;
 
         case 'showFiles':

@@ -1,12 +1,28 @@
 #include "MyDownloader.h"
 
+// External reference to embedded certificate bundle
+extern const uint8_t rootca_crt_bundle_start[] asm("_binary_src_certs_x509_crt_bundle_bin_start");
+extern const uint8_t rootca_crt_bundle_end[] asm("_binary_src_certs_x509_crt_bundle_bin_end");
+
 MyDownloader::MyDownloader() {}
 bool MyDownloader::downloadAndSaveFile(String url, const char* filePath) {
-  
+
   HTTPClient httpClient;
   httpClient.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
   httpClient.setReuse(true);
-  httpClient.begin(url);
+
+  // Check if URL is HTTPS
+  bool isHttps = url.startsWith("https://");
+
+  if (isHttps) {
+    // Use WiFiClientSecure with certificate bundle for HTTPS
+    wifiClientSecure.setCACertBundle(rootca_crt_bundle_start);
+    httpClient.begin(wifiClientSecure, url);
+  } else {
+    // Use regular WiFiClient for HTTP
+    httpClient.begin(url);
+  }
+
   Serial.print("Downloading file from: ");
   Serial.println(url);
   int httpCode = httpClient.GET();

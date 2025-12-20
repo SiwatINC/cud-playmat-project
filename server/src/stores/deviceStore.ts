@@ -5,6 +5,7 @@ import { initialBoards } from '@/constants/sheetList';
 
 interface DeviceState {
   devices: Record<string, BoardConfig>;
+  stepPressedDeviceId: string | null;
 
   // Actions
   initializeDevices: () => void;
@@ -14,12 +15,14 @@ interface DeviceState {
   updateDeviceVolume: (deviceId: string, volume: number) => void;
   setDevices: (devices: Record<string, BoardConfig>) => void;
   getDeviceByDeviceId: (deviceId: string) => BoardConfig | undefined;
+  setStepPressed: (deviceId: string | null) => void;
 }
 
 export const useDeviceStore = create<DeviceState>()(
   persist(
     (set, get) => ({
       devices: {},
+      stepPressedDeviceId: null,
 
       initializeDevices: () => {
         const devices: Record<string, BoardConfig> = {};
@@ -79,6 +82,8 @@ export const useDeviceStore = create<DeviceState>()(
       setDevices: (devices) => set({ devices }),
 
       getDeviceByDeviceId: (deviceId) => get().devices[deviceId],
+
+      setStepPressed: (deviceId) => set({ stepPressedDeviceId: deviceId }),
     }),
     {
       name: 'device-storage',

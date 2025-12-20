@@ -34,6 +34,7 @@ private:
     const char* _deviceName;
     bool _connected;
     unsigned long _lastReconnectAttempt;
+    char _mqttUri[128];
 
     void onConnect(bool sessionPresent);
     void onDisconnect(int8_t reason);

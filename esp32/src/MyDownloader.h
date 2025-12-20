@@ -4,6 +4,7 @@
 
 #include <WiFi.h>
 #include <HTTPClient.h>
+#include <WiFiClientSecure.h>
 #include <SPIFFS.h>
 
 class MyDownloader {
@@ -12,6 +13,7 @@ public:
   bool downloadAndSaveFile(String url, const char* filePath);
 private:
   WiFiClient wifiClient;
+  WiFiClientSecure wifiClientSecure;
 };
 
 #endif

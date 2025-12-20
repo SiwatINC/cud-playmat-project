@@ -6,29 +6,33 @@ import { sendChangeVol } from '@/lib/api';
 import { useDeviceStore } from '@/stores/deviceStore';
 import { useShadowStore } from '@/stores/shadowStore';
 import { toShadowData } from '@/lib/api';
+import { cn } from '@/lib/utils';
 
-interface VolumeSliderProps {
+interface PlayfulVolumeSliderProps {
   deviceId: string;
   value: number; // 0-100 (backend scale)
   disabled?: boolean;
 }
 
-export default function VolumeSlider({
+const getVolumeEmoji = (level: number): string => {
+  if (level === 0) return '🔇';
+  if (level <= 3) return '🔈';
+  if (level <= 6) return '🔉';
+  return '🔊';
+};
+
+export default function PlayfulVolumeSlider({
   deviceId,
   value,
   disabled = false,
-}: VolumeSliderProps) {
+}: PlayfulVolumeSliderProps) {
   const { updateDeviceVolume, getDeviceByDeviceId } = useDeviceStore();
   const { updateDeviceShadow } = useShadowStore();
 
-  // Debounced volume change to avoid excessive API calls
   const debouncedVolumeChange = useCallback(
     debounce(async (deviceId: string, volume: number) => {
       try {
-        // Send volume command to device
         await sendChangeVol(deviceId, volume);
-
-        // Update shadow data
         const device = getDeviceByDeviceId(deviceId);
         if (device) {
           const shadowData = toShadowData(device.category, device.music, volume);
@@ -44,30 +48,44 @@ export default function VolumeSlider({
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const uiValue = parseInt(e.target.value);
     const backendValue = uiVolumeToBackend(uiValue);
-
-    // Update local store immediately for responsiveness
     updateDeviceVolume(deviceId, backendValue);
-
-    // Debounced API call
     debouncedVolumeChange(deviceId, backendValue);
   };
 
   const uiValue = backendVolumeToUi(value);
+  const emoji = getVolumeEmoji(uiValue);
 
   return (
-    <div className="flex items-center gap-4">
-      <input
-        type="range"
-        min="0"
-        max="10"
-        value={uiValue}
-        onChange={handleChange}
-        disabled={disabled}
-        className="flex-1 h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-      />
-      <span className="text-sm font-medium text-gray-700 w-8 text-right">
-        {uiValue}
+    <div className={cn(
+      'flex items-center gap-3 p-3 rounded-xl bg-white/50',
+      disabled && 'opacity-50'
+    )}>
+      {/* Volume emoji indicator */}
+      <span className="text-xl shrink-0">
+        {emoji}
       </span>
+
+      {/* Slider container */}
+      <div className="flex-1 flex items-center">
+        <input
+          type="range"
+          min="0"
+          max="10"
+          value={uiValue}
+          onChange={handleChange}
+          disabled={disabled}
+          className="w-full cursor-pointer disabled:cursor-not-allowed"
+        />
+      </div>
+
+      {/* Numeric value badge */}
+      <div className={cn(
+        'w-8 h-8 rounded-full flex items-center justify-center shrink-0',
+        'bg-gradient-to-br from-indigo-500 to-purple-600',
+        'text-white font-bold text-sm shadow-md'
+      )}>
+        {uiValue}
+      </div>
     </div>
   );
 }

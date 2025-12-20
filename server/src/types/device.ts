@@ -14,6 +14,7 @@ export interface BoardConfig {
   volume: number;         // 0-100
   logoPath: string;       // /res/letter/r.png
   color: string;          // Hex color for header
+  colorGradient: string;  // CSS gradient for playful styling
   status: DeviceStatus;
 }
 

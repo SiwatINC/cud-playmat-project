@@ -1,5 +1,9 @@
 #include "MQTTHandler.h"
 
+// External reference to embedded certificate bundle
+extern const uint8_t rootca_crt_bundle_start[] asm("_binary_src_certs_x509_crt_bundle_bin_start");
+extern const uint8_t rootca_crt_bundle_end[] asm("_binary_src_certs_x509_crt_bundle_bin_end");
+
 MQTTHandler mqttHandler;
 
 MQTTHandler::MQTTHandler()
@@ -14,16 +18,27 @@ void MQTTHandler::begin() {
     snprintf(clientId, sizeof(clientId), "%s_%llX", _deviceName, ESP.getEfuseMac());
     _client.setClientId(clientId);
 
-    // Build MQTT server URI based on config
+    // Build MQTT server URI based on config (use member variable for persistence)
 #if MQTT_USE_WSS
-    char uri[128];
-    snprintf(uri, sizeof(uri), "wss://%s:%d%s", MQTT_HOST, MQTT_PORT, MQTT_WS_PATH);
-    _client.setServer(uri);
-    _client.attachArduinoCACertBundle(); // Use ESP32 built-in CA bundle
+    snprintf(_mqttUri, sizeof(_mqttUri), "wss://%s:%d%s", MQTT_HOST, MQTT_PORT, MQTT_WS_PATH);
+    _client.setServer(_mqttUri);
+    // Use embedded CA certificate bundle for TLS validation
+    _client.setCACertBundle(rootca_crt_bundle_start, rootca_crt_bundle_end - rootca_crt_bundle_start);
+
+    // Set SNI (Server Name Indication) for proper certificate validation
+    esp_mqtt_client_config_t* config = _client.getMqttConfig();
+    if (config) {
+        // Skip common name check should be false to enable proper SNI validation
+        config->skip_cert_common_name_check = false;
+        // Set keepalive interval (seconds) to prevent connection timeout
+        config->keepalive = 60;
+        // Set network timeout (milliseconds)
+        config->network_timeout_ms = 10000;
+        Serial.printf("SNI hostname: %s, keepalive: %ds\n", MQTT_HOST, config->keepalive);
+    }
 #else
-    char uri[128];
-    snprintf(uri, sizeof(uri), "mqtt://%s:%d", MQTT_HOST, MQTT_PORT);
-    _client.setServer(uri);
+    snprintf(_mqttUri, sizeof(_mqttUri), "mqtt://%s:%d", MQTT_HOST, MQTT_PORT);
+    _client.setServer(_mqttUri);
 #endif
 
     // Set credentials if provided
