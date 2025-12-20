@@ -1,0 +1,49 @@
+#ifndef CONFIG_H
+#define CONFIG_H
+
+// ============================================
+// MQTT Broker Configuration
+// ============================================
+#define MQTT_HOST "192.168.1.100"  // Change to your EMQX server IP
+#define MQTT_PORT 8083             // WebSocket port
+#define MQTT_USE_WSS false         // Set true for secure WebSocket
+#define MQTT_WS_PATH "/mqtt"       // WebSocket path
+
+// ============================================
+// MQTT Credentials (optional)
+// ============================================
+#define MQTT_USERNAME ""
+#define MQTT_PASSWORD ""
+
+// ============================================
+// Device Configuration
+// ============================================
+// DEVICE_NAME can be set via PlatformIO build flag (-DDEVICE_NAME="node_x")
+// or defaults to "node_1" if not specified
+#ifndef DEVICE_NAME
+#define DEVICE_NAME "node_1"       // Default device ID for MQTT topics
+#endif
+
+// ============================================
+// MQTT Topic Configuration
+// ============================================
+#define TOPIC_CMD_PREFIX "playmat/cmd"
+#define TOPIC_STATUS_PREFIX "playmat/status"
+
+// ============================================
+// Hardware Pin Configuration
+// ============================================
+#define I2S_DOUT 2
+#define I2S_BCLK 18
+#define I2S_LRC 17
+
+#define CONFIG_PIN 20
+#define TRIGGER_PIN 9
+#define LED_PIN 26
+
+// ============================================
+// Audio Configuration
+// ============================================
+#define DEFAULT_VOLUME 100
+
+#endif // CONFIG_H

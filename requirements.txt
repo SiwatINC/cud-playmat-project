@@ -1,0 +1,2 @@
+# Python dependencies for ESP32 serial configuration tool
+pyserial>=3.5
