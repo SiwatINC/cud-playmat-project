@@ -3,7 +3,7 @@
 
 #include <Arduino.h>
 #include <WiFi.h>
-#include <espMqttClient.h>
+#include <PsychicMqttClient.h>
 #include "config.h"
 
 typedef void (*MQTTMessageCallback)(const String& topic, const String& payload);
@@ -29,17 +29,17 @@ public:
     bool subscribeCommands();
 
 private:
-    espMqttClient _client;
+    PsychicMqttClient _client;
     MQTTMessageCallback _messageCallback;
     const char* _deviceName;
     bool _connected;
     unsigned long _lastReconnectAttempt;
 
     void onConnect(bool sessionPresent);
-    void onDisconnect(espMqttClientTypes::DisconnectReason reason);
-    void onMessage(const espMqttClientTypes::MessageProperties& properties,
-                   const char* topic, const uint8_t* payload, size_t len,
-                   size_t index, size_t total);
+    void onDisconnect(int8_t reason);
+    void onMessage(const char* topic, const char* payload,
+                   PsychicMqttMessageProperties properties,
+                   size_t len, size_t index, size_t total);
 
     String buildStatusTopic(const String& eventType);
     String buildCommandSubscription();

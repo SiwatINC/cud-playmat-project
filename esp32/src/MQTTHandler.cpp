@@ -9,30 +9,46 @@ MQTTHandler::MQTTHandler()
       _lastReconnectAttempt(0) {}
 
 void MQTTHandler::begin() {
-    // Configure the MQTT client for WebSocket
+    // Configure the MQTT client
     _client.setServer(MQTT_HOST, MQTT_PORT);
+    _client.setClientId(String(_deviceName) + "_" + String(ESP.getEfuseMac(), HEX));
+
+#if MQTT_USE_WSS
+    // Enable WebSocket mode with SSL
+    _client.setSecure(true);
+    _client.setInsecure(); // Skip certificate validation
+#endif
 
     // Set credentials if provided
     if (strlen(MQTT_USERNAME) > 0) {
         _client.setCredentials(MQTT_USERNAME, MQTT_PASSWORD);
     }
 
-    // Set callbacks using lambdas that call member functions
+    // Set callbacks using lambdas
     _client.onConnect([this](bool sessionPresent) {
         this->onConnect(sessionPresent);
     });
 
-    _client.onDisconnect([this](espMqttClientTypes::DisconnectReason reason) {
+    _client.onDisconnect([this](int8_t reason) {
         this->onDisconnect(reason);
     });
 
-    _client.onMessage([this](const espMqttClientTypes::MessageProperties& properties,
-                             const char* topic, const uint8_t* payload, size_t len,
-                             size_t index, size_t total) {
-        this->onMessage(properties, topic, payload, len, index, total);
+    _client.onMessage([this](const char* topic, const char* payload,
+                             PsychicMqttMessageProperties properties,
+                             size_t len, size_t index, size_t total) {
+        this->onMessage(topic, payload, properties, len, index, total);
     });
 
     Serial.println("MQTT Handler initialized");
+    Serial.print("Broker: ");
+    Serial.print(MQTT_HOST);
+    Serial.print(":");
+    Serial.println(MQTT_PORT);
+#if MQTT_USE_WSS
+    Serial.println("Mode: WebSocket Secure (WSS)");
+#else
+    Serial.println("Mode: TCP");
+#endif
 }
 
 void MQTTHandler::loop() {
@@ -136,20 +152,17 @@ void MQTTHandler::onConnect(bool sessionPresent) {
     publishStatus("deviceStart", "1");
 }
 
-void MQTTHandler::onDisconnect(espMqttClientTypes::DisconnectReason reason) {
+void MQTTHandler::onDisconnect(int8_t reason) {
     _connected = false;
     Serial.print("Disconnected from MQTT broker, reason: ");
-    Serial.println(static_cast<int>(reason));
+    Serial.println(reason);
 }
 
-void MQTTHandler::onMessage(const espMqttClientTypes::MessageProperties& properties,
-                            const char* topic, const uint8_t* payload, size_t len,
-                            size_t index, size_t total) {
+void MQTTHandler::onMessage(const char* topic, const char* payload,
+                            PsychicMqttMessageProperties properties,
+                            size_t len, size_t index, size_t total) {
     // Convert payload to String
-    String payloadStr;
-    for (size_t i = 0; i < len; i++) {
-        payloadStr += (char)payload[i];
-    }
+    String payloadStr = String(payload).substring(0, len);
 
     Serial.print("Message received [");
     Serial.print(topic);
