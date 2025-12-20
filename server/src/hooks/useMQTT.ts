@@ -9,6 +9,7 @@ import {
   parseDeviceIdFromTopic,
   parseEventTypeFromTopic,
 } from '@/lib/mqtt';
+import { getMqttConfig } from '@/constants/config';
 import { DeviceStatus } from '@/types/device';
 
 export const useMQTT = () => {
@@ -104,6 +105,7 @@ export const useMQTT = () => {
           reconnect();
         };
 
+        const config = getMqttConfig();
         mqttClient.connect({
           onSuccess: () => {
             console.log('MQTT reconnected successfully');
@@ -117,7 +119,7 @@ export const useMQTT = () => {
             console.error('MQTT reconnection failed:', error.errorMessage);
             reconnect();
           },
-          useSSL: false,
+          useSSL: config.useSSL,
         });
       } catch (error) {
         console.error('Error creating MQTT client:', error);
@@ -149,6 +151,7 @@ export const useMQTT = () => {
         };
 
         // Connect to broker
+        const config = getMqttConfig();
         mqttClient.connect({
           onSuccess: () => {
             console.log('MQTT connected successfully');
@@ -163,7 +166,7 @@ export const useMQTT = () => {
             console.error('MQTT connection failed:', error.errorMessage);
             reconnect();
           },
-          useSSL: false,
+          useSSL: config.useSSL,
         });
       } catch (error) {
         console.error('Error initializing MQTT:', error);
