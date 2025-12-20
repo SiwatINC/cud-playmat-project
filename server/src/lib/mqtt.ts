@@ -1,4 +1,4 @@
-import { mqttConfig, topics } from '@/constants/config';
+import { getMqttConfig, topics } from '@/constants/config';
 import { MQTTEventType } from '@/types/mqtt';
 
 // MQTT client factory (dynamic import required for client-side only)
@@ -9,11 +9,14 @@ export const createMQTTClient = async () => {
 
   const Paho = await import('paho-mqtt');
   const clientId = `web_${Date.now()}`;
+  const config = getMqttConfig(); // Get runtime config
+
+  console.log('MQTT Config:', config); // Debug log
 
   return new Paho.Client(
-    mqttConfig.host,
-    mqttConfig.port,
-    mqttConfig.path,
+    config.host,
+    config.port,
+    config.path,
     clientId
   );
 };

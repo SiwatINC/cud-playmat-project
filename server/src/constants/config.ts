@@ -1,16 +1,23 @@
 import { MQTTConfig } from '@/types/mqtt';
 
-// MQTT Configuration - use runtime values for flexibility
-export const mqttConfig: MQTTConfig = {
-  // Use current page's host if env var is empty (works through nginx proxy)
-  host: process.env.NEXT_PUBLIC_MQTT_HOST || (typeof window !== 'undefined' ? window.location.hostname : 'localhost'),
-  // Use current page's port if env var is empty (works through nginx proxy)
-  port: process.env.NEXT_PUBLIC_MQTT_PORT
-    ? parseInt(process.env.NEXT_PUBLIC_MQTT_PORT)
-    : (typeof window !== 'undefined' ? (window.location.port ? parseInt(window.location.port) : (window.location.protocol === 'https:' ? 443 : 80)) : 8083),
-  path: process.env.NEXT_PUBLIC_MQTT_PATH || '/mqtt',
-  useSSL: process.env.NEXT_PUBLIC_MQTT_USE_SSL === 'true' || (typeof window !== 'undefined' && window.location.protocol === 'https:'),
+// MQTT Configuration getter - evaluates at runtime for flexibility
+export const getMqttConfig = (): MQTTConfig => {
+  const isClient = typeof window !== 'undefined';
+
+  return {
+    // Use current page's host if env var is not set (works through nginx proxy)
+    host: process.env.NEXT_PUBLIC_MQTT_HOST || (isClient ? window.location.hostname : 'localhost'),
+    // Use current page's port if env var is not set (works through nginx proxy)
+    port: process.env.NEXT_PUBLIC_MQTT_PORT
+      ? parseInt(process.env.NEXT_PUBLIC_MQTT_PORT)
+      : (isClient ? (window.location.port ? parseInt(window.location.port) : (window.location.protocol === 'https:' ? 443 : 80)) : 8083),
+    path: process.env.NEXT_PUBLIC_MQTT_PATH || '/mqtt',
+    useSSL: process.env.NEXT_PUBLIC_MQTT_USE_SSL === 'true' || (isClient && window.location.protocol === 'https:'),
+  };
 };
+
+// Legacy export for backward compatibility
+export const mqttConfig = getMqttConfig();
 
 // API Configuration
 export const apiConfig = {
