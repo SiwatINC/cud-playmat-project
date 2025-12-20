@@ -4,10 +4,10 @@
 // ============================================
 // MQTT Broker Configuration
 // ============================================
-#define MQTT_HOST "192.168.1.100"  // Change to your EMQX server IP
-#define MQTT_PORT 8083             // WebSocket port
-#define MQTT_USE_WSS false         // Set true for secure WebSocket
-#define MQTT_WS_PATH "/mqtt"       // WebSocket path
+#define MQTT_HOST "playmat.satitchula.app"  // MQTT broker hostname
+#define MQTT_PORT 443                       // HTTPS/WSS port
+#define MQTT_USE_WSS true                   // Use secure WebSocket
+#define MQTT_WS_PATH "/mqtt"                // WebSocket path
 
 // ============================================
 // MQTT Credentials (optional)
