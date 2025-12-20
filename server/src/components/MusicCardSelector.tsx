@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { musicList } from '@/constants/musicList';
 import { MusicCategory } from '@/types/music';
 import { sendDownload, sendSelectSlot, toShadowData } from '@/lib/api';
@@ -23,9 +23,10 @@ export default function MusicCardSelector({
   disabled = false,
   onChange,
 }: MusicCardSelectorProps) {
-  const { updateDeviceMusic, getDeviceByDeviceId } = useDeviceStore();
+  const { updateDeviceMusic, getDeviceByDeviceId, updateDeviceStatus } = useDeviceStore();
   const { updateDeviceShadow } = useShadowStore();
   const device = useDeviceStore((state) => state.devices[deviceId]);
+  const downloadTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const isDownloading = device?.status === 'DOWNLOADING';
   const downloadFailed = device?.status === 'DOWNLOAD FAILED';
@@ -38,12 +39,31 @@ export default function MusicCardSelector({
       if (disabled || isDownloading) return;
 
       try {
+        // Clear any existing timeout
+        if (downloadTimeoutRef.current) {
+          clearTimeout(downloadTimeoutRef.current);
+          downloadTimeoutRef.current = null;
+        }
+
+        // Immediately set to DOWNLOADING state (don't wait for board)
+        updateDeviceStatus(deviceId, 'DOWNLOADING');
         updateDeviceMusic(deviceId, musicName);
         onChange(musicName);
+
+        // Set timeout to clear downloading state after 5 seconds if board doesn't respond
+        downloadTimeoutRef.current = setTimeout(() => {
+          const currentDevice = getDeviceByDeviceId(deviceId);
+          // Only clear if still in DOWNLOADING state (board may have already updated via MQTT)
+          if (currentDevice?.status === 'DOWNLOADING') {
+            updateDeviceStatus(deviceId, 'ACTIVE');
+          }
+          downloadTimeoutRef.current = null;
+        }, 5000);
 
         const url = tracks[musicName];
         if (!url) {
           console.error('Music URL not found:', musicName);
+          updateDeviceStatus(deviceId, 'ACTIVE');
           return;
         }
 
@@ -57,6 +77,7 @@ export default function MusicCardSelector({
         }
       } catch (error) {
         console.error('Failed to download music:', error);
+        updateDeviceStatus(deviceId, 'ACTIVE');
       }
     },
     [
@@ -66,6 +87,7 @@ export default function MusicCardSelector({
       disabled,
       isDownloading,
       updateDeviceMusic,
+      updateDeviceStatus,
       updateDeviceShadow,
       getDeviceByDeviceId,
       onChange,
